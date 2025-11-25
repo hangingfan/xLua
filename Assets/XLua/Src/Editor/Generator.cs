@@ -1639,11 +1639,43 @@ namespace CSObjectWrapEditor
 #if !XLUA_GENERAL
         static void callCustomGen()
         {
-            foreach (var method in (from type in XLua.Utils.GetAllTypes()
-                               from method in type.GetMethods(BindingFlags.Static | BindingFlags.Public)
-                               where method.IsDefined(typeof(GenCodeMenuAttribute), false) select method))
+            foreach (var type in XLua.Utils.GetAllTypes())
             {
-                method.Invoke(null, new object[] { });
+                MethodInfo[] methods = null;
+                try
+                {
+                    methods = type.GetMethods(BindingFlags.Static | BindingFlags.Public);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogErrorFormat("XLua: failed to get methods of type {0}, err={1}\n{2}", type, e.Message, e.StackTrace);
+                    continue;
+                }
+
+                foreach (var method in methods)
+                {
+                    bool hasAttr = false;
+                    try
+                    {
+                        hasAttr = method.IsDefined(typeof(GenCodeMenuAttribute), false);
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogErrorFormat("XLua: failed to test attributes of method {0}.{1}, err={2}\n{3}", method.DeclaringType, method.Name, e.Message, e.StackTrace);
+                        continue;
+                    }
+
+                    if (!hasAttr) continue;
+
+                    try
+                    {
+                        method.Invoke(null, new object[] { });
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogErrorFormat("XLua: custom gen method {0}.{1} threw exception: {2}\n{3}", method.DeclaringType, method.Name, e.Message, e.StackTrace);
+                    }
+                }
             }
         }
 
